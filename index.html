@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="คำนวณไฟฟ้าบ้าน" />
+  <title>โปรแกรมคำนวณระบบไฟฟ้าภายในบ้าน & ตู้คอนซูเมอร์ยูนิต</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+    }
+    h1, h2, h3, h4, .font-prompt {
+      font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* ป้องกัน iPhone Safari ซูมหน้าจออัตโนมัติเวลาแตะช่องกรอกข้อมูล (ต้อง >= 16px) */
+    @media screen and (max-width: 768px) {
+      input[type="text"],
+      input[type="number"],
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+
+    .ios-scroll {
+      -webkit-overflow-scrolling: touch;
+      scroll-behavior: smooth;
+    }
+
+    button, .breaker-card, label {
+      touch-action: manipulation;
+    }
+
+    .breaker-card {
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .breaker-card:active {
+      transform: scale(0.96);
+    }
+    .breaker-selected {
+      box-shadow: 0 0 0 2px #38bdf8, 0 8px 16px -4px rgba(14, 165, 233, 0.4);
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white shadow-lg border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-amber-500 text-slate-950 font-bold text-lg shadow flex-shrink-0">⚡</span>
+          <h1 class="text-lg sm:text-2xl font-bold tracking-tight leading-snug">คำนวณไฟฟ้าบ้าน & ตู้คอนซูเมอร์</h1>
+        </div>
+        <p class="text-slate-300 text-xs sm:text-sm mt-1">จำลองตู้ไฟเรียลไทม์ คำนวณมิเตอร์ เมนเบรกเกอร์ ลูกย่อย สายไฟ และท่อ (มาตรฐาน วสท.)</p>
+      </div>
+
+      <!-- Preset & Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="loadPreset('small')" class="px-3 py-2 text-xs sm:text-sm font-prompt bg-slate-800 active:bg-slate-700 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition">
+          บ้านเล็ก
+        </button>
+        <button onclick="loadPreset('medium')" class="px-3 py-2 text-xs sm:text-sm font-prompt bg-slate-800 active:bg-slate-700 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition">
+          บ้าน 2 ชั้น
+        </button>
+        <button onclick="loadPreset('large')" class="px-3 py-2 text-xs sm:text-sm font-prompt bg-slate-800 active:bg-slate-700 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition">
+          บ้านใหญ่+EV
+        </button>
+        <button onclick="openBomModal()" class="px-3.5 py-2 text-xs sm:text-sm font-prompt font-medium bg-emerald-600 active:bg-emerald-700 hover:bg-emerald-500 text-white rounded-lg shadow transition flex items-center gap-1.5">
+          <span>📋</span> สรุปรายการซื้อของ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-3.5 sm:px-6 mt-5 space-y-5">
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <!-- KPI 1 -->
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 border-l-4 border-l-blue-600">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">1. มิเตอร์ & เมนเบรกเกอร์</div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div>
+            <div class="text-xs text-slate-500">มิเตอร์ กฟภ./กฟน.</div>
+            <div id="kpiMeter" class="text-xl font-bold font-prompt text-slate-900">15(45) A</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-500">เมนเบรกเกอร์ (2P)</div>
+            <div id="kpiMainBreaker" class="text-2xl font-bold font-prompt text-blue-700">50 A</div>
+          </div>
+        </div>
+        <div id="kpiDesignCurrentNote" class="mt-2 text-xs text-slate-600 bg-slate-50 px-2.5 py-1 rounded">
+          กระแสออกแบบสุทธิ: 0.00 A
+        </div>
+      </div>
+
+      <!-- KPI 2 -->
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 border-l-4 border-l-amber-500">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">2. ตู้คอนซูเมอร์ & ลูกย่อย</div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div>
+            <div class="text-xs text-slate-500">ขนาดตู้แนะนำ (รวมเผื่อ)</div>
+            <div id="kpiPanelSize" class="text-2xl font-bold font-prompt text-amber-600">18 ช่อง</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-500">ลูกย่อยใช้งานจริง</div>
+            <div id="kpiActiveCircuits" class="text-xl font-bold font-prompt text-slate-900">15 ลูก</div>
+          </div>
+        </div>
+        <div id="kpiBreakerBreakdown" class="mt-2 text-xs text-slate-600 bg-slate-50 px-2.5 py-1 rounded truncate">
+          MCB ปกติ 11 ลูก | RCBO กันดูด 4 ลูก
+        </div>
+      </div>
+
+      <!-- KPI 3 -->
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 border-l-4 border-l-emerald-600">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">3. สายเมน สายดิน & ท่อเมน</div>
+        <div class="mt-2 space-y-1 text-sm">
+          <div class="flex justify-between">
+            <span class="text-slate-500">สายเมน IEC 01:</span>
+            <span id="kpiMainWire" class="font-bold text-slate-900">2 x 16 sq.mm.</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">สายดิน (Ground):</span>
+            <span id="kpiGroundWire" class="font-bold text-emerald-700">10 sq.mm. (หลัก 2.4ม.)</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">ท่อร้อยสายเมน:</span>
+            <span id="kpiMainConduit" class="font-bold text-slate-900">1 นิ้ว (25 mm)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 4 -->
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 border-l-4 border-l-indigo-600">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">4. สรุปโหลดไฟฟ้าภายในบ้าน</div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div>
+            <div class="text-xs text-slate-500">กำลังไฟติดตั้งรวม</div>
+            <div id="kpiTotalWatts" class="text-xl font-bold font-prompt text-indigo-700">0 W</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-500">กระแสรวม 100%</div>
+            <div id="kpiTotalAmps" class="text-lg font-bold font-prompt text-slate-800">0.00 A</div>
+          </div>
+        </div>
+        <div id="kpiCountsSummary" class="mt-2 text-xs text-slate-600 bg-slate-50 px-2.5 py-1 rounded">
+          หลอดไฟ 0 ดวง | ปลั๊ก 0 จุด | อุปกรณ์ 0 เครื่อง
+        </div>
+      </div>
+    </section>
+
+    <!-- Real-Time Consumer Unit Visualizer -->
+    <section class="bg-slate-900 rounded-2xl shadow-xl border border-slate-800 overflow-hidden text-white">
+      <div class="px-4 sm:px-5 py-3.5 bg-slate-800/80 border-b border-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse flex-shrink-0"></span>
+          <h2 class="font-prompt font-semibold text-base sm:text-lg">ภาพจำลองตู้คอนซูเมอร์แบบเรียลไทม์</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-blue-500 inline-block"></span> MCB ปกติ</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-500 inline-block"></span> RCBO กันดูด</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border border-dashed border-slate-500 inline-block"></span> ช่องสำรอง</span>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-5">
+        <div class="max-w-5xl mx-auto">
+          <!-- Incoming Wires Info -->
+          <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3 px-3 py-2 rounded-lg bg-slate-950/70 border border-slate-800 text-xs">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-600 border border-amber-400"></span>
+                <span class="text-slate-300">สาย L: <strong id="visWireL" class="text-white">16 sq.mm.</strong></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-sky-500 border border-sky-300"></span>
+                <span class="text-slate-300">สาย N: <strong id="visWireN" class="text-white">16 sq.mm.</strong></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-yellow-300"></span>
+                <span class="text-slate-300">สายดิน G: <strong id="visWireG" class="text-emerald-400">10 sq.mm.</strong></span>
+              </div>
+            </div>
+            <div class="text-slate-400">
+              ท่อเมน: <strong id="visConduitMain" class="text-amber-300">1 นิ้ว (25 mm)</strong>
+            </div>
+          </div>
+
+          <!-- Enclosure Box -->
+          <div class="bg-slate-800 border-2 border-slate-600 rounded-xl p-3 sm:p-4 shadow-inner">
+            <!-- Top Ground & Neutral Busbars -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+              <div class="bg-slate-900/90 border border-slate-700 rounded-lg px-3 py-1.5 flex items-center justify-between">
+                <span class="text-xs font-semibold text-sky-400">NEUTRAL BAR (N)</span>
+                <div class="flex gap-1">
+                  <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                  <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                  <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                  <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                </div>
+              </div>
+              <div class="bg-slate-900/90 border border-emerald-800/70 rounded-lg px-3 py-1.5 flex items-center justify-between">
+                <span class="text-xs font-semibold text-emerald-400">GROUND BAR (G) → หลักดิน 2.4 ม.</span>
+                <div class="flex gap-1">
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Horizontal Swipeable DIN Rail -->
+            <div class="overflow-x-auto ios-scroll pb-2">
+              <div class="inline-flex items-stretch gap-2 min-w-full bg-slate-950/80 p-2.5 sm:p-3 rounded-xl border border-slate-700" id="consumerUnitRail">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="mt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-400">
+              <span>👈 ปัดซ้าย-ขวา และแตะที่ลูกย่อยเพื่อดูสเปกสายไฟ/ท่อ</span>
+              <span id="panelLabelTag" class="font-prompt font-semibold text-slate-200">ตู้คอนซูเมอร์ขนาด 18 ช่อง</span>
+            </div>
+          </div>
+
+          <!-- Selected Circuit Inspector Box -->
+          <div id="circuitInspector" class="mt-3.5 bg-slate-800/80 border border-slate-700 rounded-xl p-3.5 sm:p-4">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- System Parameters Bar -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="font-prompt font-semibold text-slate-800 text-sm flex items-center gap-2">
+          <span>⚙️</span> ตั้งค่าพารามิเตอร์ระบบไฟฟ้า:
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 flex-1 max-w-4xl">
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">แรงดันไฟฟ้า (V)</label>
+            <input type="number" inputmode="decimal" id="paramVoltage" value="220" min="110" max="240" onchange="updateParam('voltage', this.value)"
+              class="w-full px-3 py-2 text-base font-semibold text-blue-800 bg-blue-50/70 border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">Power Factor</label>
+            <input type="number" inputmode="decimal" id="paramPf" value="0.90" step="0.01" min="0.5" max="1" onchange="updateParam('pf', this.value)"
+              class="w-full px-3 py-2 text-base font-semibold text-blue-800 bg-blue-50/70 border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">เปิดพร้อมกัน (%)</label>
+            <input type="number" inputmode="numeric" id="paramDemand" value="70" min="30" max="100" onchange="updateParam('demand', this.value)"
+              class="w-full px-3 py-2 text-base font-semibold text-blue-800 bg-blue-50/70 border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">เผื่ออนาคต (%)</label>
+            <input type="number" inputmode="numeric" id="paramFuture" value="20" min="0" max="100" onchange="updateParam('future', this.value)"
+              class="w-full px-3 py-2 text-base font-semibold text-blue-800 bg-blue-50/70 border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-xs text-slate-500 mb-1">เผื่อช่องว่างในตู้ (%)</label>
+            <input type="number" inputmode="numeric" id="paramSpare" value="20" min="0" max="100" onchange="updateParam('spare', this.value)"
+              class="w-full px-3 py-2 text-base font-semibold text-blue-800 bg-blue-50/70 border border-blue-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace: Load Input Form & Circuit Sizing -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+
+      <!-- Left Column (7 cols): Input Load Forms -->
+      <section class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+        <div class="px-4 sm:px-5 py-4 bg-slate-50 border-b border-slate-200">
+          <h2 class="font-prompt font-bold text-lg text-slate-800">กรอกรายการอุปกรณ์ไฟฟ้า หลอดไฟ และปลั๊ก</h2>
+          <p class="text-xs text-slate-500 mt-0.5">กรอกจำนวน วัตต์ และเลือกจัดกลุ่มลงรหัสลูกย่อย (C01 - C20)</p>
+
+          <!-- Category Filter Tabs -->
+          <div class="flex flex-wrap gap-1.5 sm:gap-2 mt-3.5">
+            <button onclick="setActiveTab('all')" id="tab-all" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-prompt font-medium bg-blue-600 text-white shadow-sm">
+              ทั้งหมด (<span id="count-all">0</span>)
+            </button>
+            <button onclick="setActiveTab('light')" id="tab-light" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-prompt font-medium bg-white text-slate-700 border border-slate-300">
+              💡 หลอดไฟ (<span id="count-light">0</span>)
+            </button>
+            <button onclick="setActiveTab('plug')" id="tab-plug" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-prompt font-medium bg-white text-slate-700 border border-slate-300">
+              🔌 ปลั๊ก (<span id="count-plug">0</span>)
+            </button>
+            <button onclick="setActiveTab('appliance')" id="tab-appliance" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-prompt font-medium bg-white text-slate-700 border border-slate-300">
+              ❄️ อุปกรณ์ (<span id="count-appliance">0</span>)
+            </button>
+          </div>
+
+          <!-- Quick Add Buttons -->
+          <div class="mt-3 pt-3 border-t border-slate-200/80">
+            <div class="text-xs font-semibold text-slate-500 mb-2">+ แตะเพื่อเพิ่มรายการด่วน:</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="quickAdd('light', 'หลอดไฟ LED โซนใหม่', 4, 18, 'C01', false)" class="px-2.5 py-1.5 text-xs bg-amber-50 active:bg-amber-200 text-amber-900 border border-amber-200 rounded-lg">+ หลอด LED 18W</button>
+              <button onclick="quickAdd('plug', 'ปลั๊กไฟ โซนใหม่', 4, 180, 'C03', false)" class="px-2.5 py-1.5 text-xs bg-sky-50 active:bg-sky-200 text-sky-900 border border-sky-200 rounded-lg">+ ปลั๊กทั่วไป 180W</button>
+              <button onclick="quickAdd('plug', 'ปลั๊กห้องน้ำ/นอกบ้าน', 2, 180, 'C06', true)" class="px-2.5 py-1.5 text-xs bg-orange-50 active:bg-orange-200 text-orange-900 border border-orange-200 rounded-lg">+ ปลั๊กกันดูด</button>
+              <button onclick="quickAdd('appliance', 'แอร์ 12,000 BTU', 1, 1100, getNextFreeCircuit(), false)" class="px-2.5 py-1.5 text-xs bg-indigo-50 active:bg-indigo-200 text-indigo-900 border border-indigo-200 rounded-lg">+ แอร์ 12,000 BTU</button>
+              <button onclick="quickAdd('appliance', 'แอร์ 18,000 BTU', 1, 1650, getNextFreeCircuit(), false)" class="px-2.5 py-1.5 text-xs bg-indigo-50 active:bg-indigo-200 text-indigo-900 border border-indigo-200 rounded-lg">+ แอร์ 18,000 BTU</button>
+              <button onclick="quickAdd('appliance', 'น้ำอุ่น 4,500W', 1, 4500, getNextFreeCircuit(), true)" class="px-2.5 py-1.5 text-xs bg-rose-50 active:bg-rose-200 text-rose-900 border border-rose-200 rounded-lg">+ น้ำอุ่น 4,500W</button>
+              <button onclick="quickAdd('appliance', 'ปั๊มน้ำ 300W', 1, 300, getNextFreeCircuit(), false)" class="px-2.5 py-1.5 text-xs bg-teal-50 active:bg-teal-200 text-teal-900 border border-teal-200 rounded-lg">+ ปั๊มน้ำ 300W</button>
+              <button onclick="quickAdd('appliance', 'เตาไฟฟ้า 2,200W', 1, 2200, getNextFreeCircuit(), false)" class="px-2.5 py-1.5 text-xs bg-purple-50 active:bg-purple-200 text-purple-900 border border-purple-200 rounded-lg">+ เตาไฟฟ้า 2,200W</button>
+              <button onclick="quickAdd('appliance', 'EV Charger 7.4kW', 1, 7400, getNextFreeCircuit(), true)" class="px-2.5 py-1.5 text-xs bg-emerald-50 active:bg-emerald-200 text-emerald-900 border border-emerald-200 rounded-lg">+ EV Charger 7.4kW</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MOBILE CARD VIEW -->
+        <div id="itemsMobileList" class="md:hidden divide-y divide-slate-200 bg-slate-50/50"></div>
+
+        <!-- DESKTOP TABLE VIEW -->
+        <div class="hidden md:block overflow-x-auto flex-1">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <th class="py-2.5 px-3 font-semibold">ประเภท</th>
+                <th class="py-2.5 px-3 font-semibold min-w-[180px]">ชื่ออุปกรณ์ / โซนติดตั้ง</th>
+                <th class="py-2.5 px-2 font-semibold text-center w-20">จำนวน</th>
+                <th class="py-2.5 px-2 font-semibold text-right w-24">วัตต์/หน่วย</th>
+                <th class="py-2.5 px-2 font-semibold text-right w-24">รวม (W)</th>
+                <th class="py-2.5 px-2 font-semibold text-center w-24">ลูกย่อย</th>
+                <th class="py-2.5 px-2 font-semibold text-center w-16">กันดูด</th>
+                <th class="py-2.5 px-2 font-semibold text-center w-12">ลบ</th>
+              </tr>
+            </thead>
+            <tbody id="itemsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="p-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-between items-center gap-2">
+          <button onclick="quickAdd('appliance', 'อุปกรณ์ไฟฟ้าใหม่', 1, 1000, getNextFreeCircuit(), false)"
+            class="px-4 py-2.5 text-sm font-prompt font-medium bg-blue-600 active:bg-blue-700 hover:bg-blue-700 text-white rounded-xl shadow-sm transition">
+            + เพิ่มแถวรายการใหม่
+          </button>
+          <span class="text-xs text-slate-500">* ปลั๊กมาตรฐาน วสท. จุดละ 180W (ไม่เกิน 10 จุด/วงจร)</span>
+        </div>
+      </section>
+
+      <!-- Right Column (5 cols): Circuit-by-Circuit Sizing Summary -->
+      <section class="xl:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+        <div class="px-4 sm:px-5 py-4 bg-slate-50 border-b border-slate-200">
+          <h2 class="font-prompt font-bold text-lg text-slate-800">สรุปลูกย่อย สายไฟ และท่อร้อยสาย</h2>
+          <p class="text-xs text-slate-500 mt-0.5">คำนวณเผื่อความปลอดภัย 125% (สายทองแดง IEC 01 ร้อยท่อ)</p>
+        </div>
+
+        <div class="overflow-x-auto ios-scroll flex-1">
+          <table class="w-full text-left border-collapse min-w-[460px]">
+            <thead>
+              <tr class="bg-slate-800 text-white text-xs">
+                <th class="py-2.5 px-2.5 font-semibold">วงจร</th>
+                <th class="py-2.5 px-2 font-semibold text-right">โหลดรวม</th>
+                <th class="py-2.5 px-2 font-semibold text-center">ลูกย่อย</th>
+                <th class="py-2.5 px-2 font-semibold text-center">สาย L/N</th>
+                <th class="py-2.5 px-2 font-semibold text-center">สายดิน</th>
+                <th class="py-2.5 px-2.5 font-semibold text-center">ท่อร้อยสาย</th>
+              </tr>
+            </thead>
+            <tbody id="circuitsTableBody" class="divide-y divide-slate-200 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- Reference Legend -->
+        <div class="p-4 bg-slate-50 border-t border-slate-200 text-xs text-slate-600 space-y-1.5">
+          <div class="font-semibold text-slate-800">เกณฑ์ขนาดสายไฟและท่อ (IEC 01 / THW):</div>
+          <div>• <strong>ลูกย่อย 10A:</strong> สาย 1.5 mm² | ดิน 1.5 mm² | ท่อ 1/2" (4 หุน)</div>
+          <div>• <strong>ลูกย่อย 16A-20A:</strong> สาย 2.5 mm² | ดิน 2.5 mm² | ท่อ 1/2" (4 หุน)</div>
+          <div>• <strong>ลูกย่อย 25A:</strong> สาย 4.0 mm² | ดิน 4.0 mm² | ท่อ 3/4" (6 หุน)</div>
+          <div>• <strong>ลูกย่อย 32A:</strong> สาย 6.0 mm² | ดิน 6.0 mm² | ท่อ 3/4" (6 หุน)</div>
+          <div>• <strong>ลูกย่อย 40A:</strong> สาย 10.0 mm² | ดิน 10.0 mm² | ท่อ 1"</div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- iOS-Friendly BOM Modal -->
+  <div id="bomModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="font-prompt font-semibold text-base">📋 รายการอุปกรณ์ไฟฟ้า (สำหรับสั่งซื้อ / ส่งช่าง)</h3>
+        <button onclick="closeBomModal()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center text-lg">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto ios-scroll flex-1">
+        <p class="text-xs text-slate-500 mb-2">แตะปุ่ม "คัดลอกข้อความ" ด้านล่าง หรือแตะค้างที่ข้อความเพื่อคัดลอกส่งเข้า LINE ได้ทันทีครับ:</p>
+        <textarea id="bomTextArea" rows="12" readonly
+          class="w-full p-3 text-sm font-mono bg-slate-50 border border-slate-300 rounded-xl text-slate-800 focus:outline-none"></textarea>
+      </div>
+      <div class="p-4 bg-slate-50 border-t border-slate-200 flex gap-2.5" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom));">
+        <button onclick="copyFromModal()" id="btnModalCopy"
+          class="flex-1 py-3 px-4 bg-emerald-600 active:bg-emerald-700 text-white font-prompt font-semibold text-sm rounded-xl shadow">
+          📋 คัดลอกข้อความทั้งหมด
+        </button>
+        <button onclick="closeBomModal()"
+          class="py-3 px-4 bg-slate-200 active:bg-slate-300 text-slate-800 font-prompt font-medium text-sm rounded-xl">
+          ปิด
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CIRCUIT_IDS = Array.from({ length: 20 }, (_, i) => `C${String(i + 1).padStart(2, '0')}`);
+    const STANDARD_PANEL_SIZES = [4, 6, 8, 10, 12, 14, 16, 18, 20, 24];
+    const STORAGE_KEY = 'home_elec_calc_v2';
+
+    const PRESETS = {
+      small: [
+        { id: 1, category: 'light', name: 'หลอดไฟ LED ชั้น 1 และหน้าบ้าน', qty: 8, watts: 18, circuit: 'C01', rcbo: false },
+        { id: 2, category: 'light', name: 'หลอดไฟ LED ชั้น 2 และห้องน้ำ', qty: 6, watts: 14, circuit: 'C02', rcbo: false },
+        { id: 3, category: 'plug', name: 'ปลั๊กไฟ ชั้น 1 (ทีวี/ทั่วไป)', qty: 6, watts: 180, circuit: 'C03', rcbo: false },
+        { id: 4, category: 'plug', name: 'ปลั๊กไฟ ชั้น 2 (ห้องนอน)', qty: 5, watts: 180, circuit: 'C04', rcbo: false },
+        { id: 5, category: 'plug', name: 'ปลั๊กห้องครัวและห้องน้ำ (กันดูด)', qty: 4, watts: 250, circuit: 'C05', rcbo: true },
+        { id: 6, category: 'appliance', name: 'แอร์ ห้องนอนใหญ่ 12,000 BTU', qty: 1, watts: 1100, circuit: 'C06', rcbo: false },
+        { id: 7, category: 'appliance', name: 'เครื่องทำน้ำอุ่น 3,500W', qty: 1, watts: 3500, circuit: 'C07', rcbo: true },
+        { id: 8, category: 'appliance', name: 'ปั๊มน้ำอัตโนมัติ 250W', qty: 1, watts: 250, circuit: 'C08', rcbo: false },
+      ],
+      medium: [
+        { id: 1, category: 'light', name: 'หลอดไฟ LED ห้องนั่งเล่นและโถงชั้น 1', qty: 8, watts: 18, circuit: 'C01', rcbo: false },
+        { id: 2, category: 'light', name: 'หลอดไฟ LED โรงจอดรถและไฟรั้ว', qty: 4, watts: 24, circuit: 'C01', rcbo: false },
+        { id: 3, category: 'light', name: 'หลอดไฟ LED ห้องนอน 1-3 และโถงชั้น 2', qty: 11, watts: 14, circuit: 'C02', rcbo: false },
+        { id: 4, category: 'plug', name: 'ปลั๊กไฟ ห้องนั่งเล่นและชั้น 1', qty: 6, watts: 180, circuit: 'C03', rcbo: false },
+        { id: 5, category: 'plug', name: 'ปลั๊กไฟ ห้องนอนชั้น 2', qty: 7, watts: 180, circuit: 'C04', rcbo: false },
+        { id: 6, category: 'plug', name: 'ปลั๊กไฟ ห้องครัว (หม้อหุงข้าว/ไมโครเวฟ)', qty: 4, watts: 300, circuit: 'C05', rcbo: true },
+        { id: 7, category: 'plug', name: 'ปลั๊กไฟ ห้องน้ำและลานซักล้างนอกบ้าน', qty: 2, watts: 180, circuit: 'C06', rcbo: true },
+        { id: 8, category: 'appliance', name: 'แอร์ ห้องนั่งเล่น 18,000 BTU', qty: 1, watts: 1650, circuit: 'C07', rcbo: false },
+        { id: 9, category: 'appliance', name: 'แอร์ ห้องนอน 1 (12,000 BTU)', qty: 1, watts: 1100, circuit: 'C08', rcbo: false },
+        { id: 10, category: 'appliance', name: 'แอร์ ห้องนอน 2 (12,000 BTU)', qty: 1, watts: 1100, circuit: 'C09', rcbo: false },
+        { id: 11, category: 'appliance', name: 'เครื่องทำน้ำอุ่น ห้องน้ำชั้น 1 (4,500W)', qty: 1, watts: 4500, circuit: 'C10', rcbo: true },
+        { id: 12, category: 'appliance', name: 'เครื่องทำน้ำอุ่น ห้องน้ำชั้น 2 (3,500W)', qty: 1, watts: 3500, circuit: 'C11', rcbo: true },
+        { id: 13, category: 'appliance', name: 'ปั๊มน้ำอัตโนมัติ 300W', qty: 1, watts: 300, circuit: 'C12', rcbo: false },
+        { id: 14, category: 'appliance', name: 'เตาแม่เหล็กไฟฟ้า / เตาอบครัว', qty: 1, watts: 2200, circuit: 'C13', rcbo: false },
+        { id: 15, category: 'appliance', name: 'เครื่องซักผ้าฝาหน้า', qty: 1, watts: 2000, circuit: 'C14', rcbo: true },
+        { id: 16, category: 'appliance', name: 'ตู้เย็น 2 ประตู Inverter (แยกวงจร)', qty: 1, watts: 200, circuit: 'C15', rcbo: false },
+      ],
+      large: [
+        { id: 1, category: 'light', name: 'หลอดไฟ LED ชั้น 1 ทั้งหมด', qty: 14, watts: 18, circuit: 'C01', rcbo: false },
+        { id: 2, category: 'light', name: 'หลอดไฟ LED ชั้น 2 และไฟสนามรอบบ้าน', qty: 16, watts: 18, circuit: 'C02', rcbo: false },
+        { id: 3, category: 'plug', name: 'ปลั๊กไฟ ชั้น 1 (โซนรับแขก/ทำงาน)', qty: 8, watts: 180, circuit: 'C03', rcbo: false },
+        { id: 4, category: 'plug', name: 'ปลั๊กไฟ ชั้น 2 (3 ห้องนอน)', qty: 9, watts: 180, circuit: 'C04', rcbo: false },
+        { id: 5, category: 'plug', name: 'ปลั๊กไฟ ห้องครัวไทย/ครัวฝรั่ง', qty: 5, watts: 300, circuit: 'C05', rcbo: true },
+        { id: 6, category: 'plug', name: 'ปลั๊กไฟ ห้องน้ำและสวนนอกบ้าน', qty: 4, watts: 180, circuit: 'C06', rcbo: true },
+        { id: 7, category: 'appliance', name: 'แอร์ ห้องรับแขกใหญ่ 24,000 BTU', qty: 1, watts: 2200, circuit: 'C07', rcbo: false },
+        { id: 8, category: 'appliance', name: 'แอร์ ห้องนอนใหญ่ 18,000 BTU', qty: 1, watts: 1650, circuit: 'C08', rcbo: false },
+        { id: 9, category: 'appliance', name: 'แอร์ ห้องนอน 2 (12,000 BTU)', qty: 1, watts: 1100, circuit: 'C09', rcbo: false },
+        { id: 10, category: 'appliance', name: 'แอร์ ห้องนอน 3 (12,000 BTU)', qty: 1, watts: 1100, circuit: 'C10', rcbo: false },
+        { id: 11, category: 'appliance', name: 'เครื่องทำน้ำอุ่น/น้ำร้อน ห้องน้ำ 1 (4,500W)', qty: 1, watts: 4500, circuit: 'C11', rcbo: true },
+        { id: 12, category: 'appliance', name: 'เครื่องทำน้ำอุ่น ห้องน้ำ 2 (4,500W)', qty: 1, watts: 4500, circuit: 'C12', rcbo: true },
+        { id: 13, category: 'appliance', name: 'เตาไฟฟ้า 2 หัว + เครื่องดูดควัน', qty: 1, watts: 3000, circuit: 'C13', rcbo: false },
+        { id: 14, category: 'appliance', name: 'เครื่องซักผ้า + เครื่องอบผ้า', qty: 1, watts: 2400, circuit: 'C14', rcbo: true },
+        { id: 15, category: 'appliance', name: 'ปั๊มน้ำอัตโนมัติ 400W + ประตูรั้วรีโมท', qty: 1, watts: 600, circuit: 'C15', rcbo: false },
+        { id: 16, category: 'appliance', name: 'ตู้เย็นใหญ่ Side-by-Side', qty: 1, watts: 300, circuit: 'C16', rcbo: false },
+        { id: 17, category: 'appliance', name: 'EV Charger รถยนต์ไฟฟ้า 7.4 kW (32A)', qty: 1, watts: 7400, circuit: 'C17', rcbo: true },
+      ]
+    };
+
+    let state = {
+      params: { voltage: 220, pf: 0.90, demand: 70, future: 20, spare: 20 },
+      items: JSON.parse(JSON.stringify(PRESETS.medium)),
+      activeTab: 'all',
+      selectedCircuit: 'C01',
+      nextId: 100
+    };
+
+    function saveStateSafe() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          params: state.params,
+          items: state.items,
+          nextId: state.nextId
+        }));
+      } catch (e) {}
+    }
+
+    function loadStateSafe() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items) && parsed.params) {
+          state.params = parsed.params;
+          state.items = parsed.items;
+          state.nextId = parsed.nextId || 100;
+          document.getElementById('paramVoltage').value = state.params.voltage;
+          document.getElementById('paramPf').value = state.params.pf;
+          document.getElementById('paramDemand').value = state.params.demand;
+          document.getElementById('paramFuture').value = state.params.future;
+          document.getElementById('paramSpare').value = state.params.spare;
+        }
+      } catch (e) {}
+    }
+
+    function calculateSystem() {
+      const { voltage, pf, demand, future, spare } = state.params;
+      const vSafe = Math.max(100, Number(voltage) || 220);
+      const pfSafe = Math.min(1, Math.max(0.5, Number(pf) || 0.9));
+
+      let totalWatts = 0, lightCount = 0, plugCount = 0, applianceCount = 0;
+
+      const circuitMap = {};
+      CIRCUIT_IDS.forEach(cid => {
+        circuitMap[cid] = {
+          id: cid, items: [], totalWatts: 0, totalPoints: 0,
+          hasPlug: false, hasLight: false, requiresRcbo: false
+        };
+      });
+
+      state.items.forEach(item => {
+        const q = Math.max(0, Number(item.qty) || 0);
+        const w = Math.max(0, Number(item.watts) || 0);
+        const rowWatts = q * w;
+        totalWatts += rowWatts;
+
+        if (item.category === 'light') lightCount += q;
+        else if (item.category === 'plug') plugCount += q;
+        else applianceCount += q;
+
+        const cid = CIRCUIT_IDS.includes(item.circuit) ? item.circuit : 'C01';
+        const c = circuitMap[cid];
+        c.items.push({ ...item, rowWatts });
+        c.totalWatts += rowWatts;
+        c.totalPoints += q;
+        if (item.category === 'plug') c.hasPlug = true;
+        if (item.category === 'light') c.hasLight = true;
+        if (item.rcbo) c.requiresRcbo = true;
+      });
+
+      const activeCircuits = [];
+      let mcbCount = 0, rcboCount = 0;
+
+      CIRCUIT_IDS.forEach(cid => {
+        const c = circuitMap[cid];
+        if (c.items.length === 0 || c.totalWatts === 0) return;
+
+        c.actualAmps = c.totalWatts / (vSafe * pfSafe);
+        c.designAmps = c.actualAmps * 1.25;
+
+        const minBreaker = c.hasPlug ? 16 : 10;
+        const steps = [10, 16, 20, 25, 32, 40, 50, 63];
+        const brk = steps.find(s => s >= c.designAmps && s >= minBreaker) || 63;
+        c.breakerAmp = brk;
+
+        if (brk <= 10) {
+          c.wireSize = '1.5 sq.mm.'; c.groundSize = '1.5 sq.mm.'; c.conduitSize = '1/2" (4 หุน)';
+        } else if (brk <= 20) {
+          c.wireSize = '2.5 sq.mm.'; c.groundSize = '2.5 sq.mm.'; c.conduitSize = '1/2" (4 หุน)';
+        } else if (brk <= 25) {
+          c.wireSize = '4.0 sq.mm.'; c.groundSize = '4.0 sq.mm.'; c.conduitSize = '3/4" (6 หุน)';
+        } else if (brk <= 32) {
+          c.wireSize = '6.0 sq.mm.'; c.groundSize = '6.0 sq.mm.'; c.conduitSize = '3/4" (6 หุน)';
+        } else if (brk <= 40) {
+          c.wireSize = '10.0 sq.mm.'; c.groundSize = '10.0 sq.mm.'; c.conduitSize = '1" (25 mm)';
+        } else {
+          c.wireSize = '16.0 sq.mm.'; c.groundSize = '10.0 sq.mm.'; c.conduitSize = '1" (25 mm)';
+        }
+
+        c.warnings = [];
+        if (c.hasPlug && c.totalPoints > 10) c.warnings.push(`ปลั๊ก ${c.totalPoints} จุด (เกิน 10 จุด/วงจร)`);
+        if (c.designAmps > 50) c.warnings.push('โหลดสูงมาก ควรแยกวงจรเพิ่ม');
+
+        c.label = c.items.map(i => i.name).join(', ');
+        if (c.requiresRcbo) rcboCount++; else mcbCount++;
+        activeCircuits.push(c);
+      });
+
+      const totalAmps = totalWatts / (vSafe * pfSafe);
+      const designAmps = totalAmps * (demand / 100) * (1 + future / 100);
+
+      let meterSize = '15(45) A', mainBreaker = '50 A', mainWire = '2 x 16 sq.mm.',
+          mainWireSingle = '16 sq.mm.', groundWire = '10 sq.mm.', mainConduit = '1 นิ้ว (25 mm)';
+
+      if (designAmps <= 15) {
+        meterSize = '5(15) A'; mainBreaker = '16 A'; mainWire = '2 x 10 sq.mm.';
+        mainWireSingle = '10 sq.mm.'; groundWire = '10 sq.mm.'; mainConduit = '3/4 นิ้ว (20 mm)';
+      } else if (designAmps <= 40) {
+        meterSize = '15(45) A'; mainBreaker = '40 A'; mainWire = '2 x 10 sq.mm.';
+        mainWireSingle = '10 sq.mm.'; groundWire = '10 sq.mm.'; mainConduit = '3/4 นิ้ว (20 mm)';
+      } else if (designAmps <= 50) {
+        meterSize = '15(45) A'; mainBreaker = '50 A'; mainWire = '2 x 16 sq.mm.';
+        mainWireSingle = '16 sq.mm.'; groundWire = '10 sq.mm.'; mainConduit = '1 นิ้ว (25 mm)';
+      } else if (designAmps <= 80) {
+        meterSize = '30(100) A'; mainBreaker = '80 A'; mainWire = '2 x 25 sq.mm.';
+        mainWireSingle = '25 sq.mm.'; groundWire = '10 sq.mm.'; mainConduit = '1 1/4 นิ้ว (32 mm)';
+      } else if (designAmps <= 100) {
+        meterSize = '30(100) A'; mainBreaker = '100 A'; mainWire = '2 x 35 sq.mm.';
+        mainWireSingle = '35 sq.mm.'; groundWire = '16 sq.mm.'; mainConduit = '1 1/2 นิ้ว (40 mm)';
+      } else {
+        meterSize = 'เกิน 100A (ขอไฟ 3 เฟส)'; mainBreaker = '125 A (3P)'; mainWire = '4 x 50 sq.mm.';
+        mainWireSingle = '50 sq.mm.'; groundWire = '16 sq.mm.'; mainConduit = '2 นิ้ว (50 mm)';
+      }
+
+      const neededSlots = Math.max(4, Math.ceil(activeCircuits.length * (1 + spare / 100)));
+      const panelSlots = STANDARD_PANEL_SIZES.find(s => s >= neededSlots) || (Math.ceil(neededSlots / 2) * 2);
+
+      if (!activeCircuits.some(c => c.id === state.selectedCircuit)) {
+        state.selectedCircuit = activeCircuits.length > 0 ? activeCircuits[0].id : null;
+      }
+
+      return {
+        totalWatts, totalAmps, designAmps, lightCount, plugCount, applianceCount,
+        meterSize, mainBreaker, mainWire, mainWireSingle, groundWire, mainConduit,
+        activeCircuits, mcbCount, rcboCount, panelSlots
+      };
+    }
+
+    function renderOutputs() {
+      const res = calculateSystem();
+
+      document.getElementById('kpiMeter').textContent = res.meterSize;
+      document.getElementById('kpiMainBreaker').textContent = res.mainBreaker;
+      document.getElementById('kpiDesignCurrentNote').textContent = `กระแสออกแบบสุทธิ: ${res.designAmps.toFixed(2)} A`;
+
+      document.getElementById('kpiPanelSize').textContent = `${res.panelSlots} ช่อง`;
+      document.getElementById('kpiActiveCircuits').textContent = `${res.activeCircuits.length} ลูก`;
+      document.getElementById('kpiBreakerBreakdown').textContent = `MCB ปกติ ${res.mcbCount} ลูก | RCBO กันดูด ${res.rcboCount} ลูก`;
+
+      document.getElementById('kpiMainWire').textContent = res.mainWire;
+      document.getElementById('kpiGroundWire').textContent = `${res.groundWire} (หลัก 2.4ม.)`;
+      document.getElementById('kpiMainConduit').textContent = res.mainConduit;
+
+      document.getElementById('kpiTotalWatts').textContent = `${res.totalWatts.toLocaleString()} W`;
+      document.getElementById('kpiTotalAmps').textContent = `${res.totalAmps.toFixed(2)} A`;
+      document.getElementById('kpiCountsSummary').textContent = `หลอดไฟ ${res.lightCount} ดวง | ปลั๊ก ${res.plugCount} จุด | อุปกรณ์ ${res.applianceCount} เครื่อง`;
+
+      document.getElementById('count-all').textContent = state.items.length;
+      document.getElementById('count-light').textContent = res.lightCount;
+      document.getElementById('count-plug').textContent = res.plugCount;
+      document.getElementById('count-appliance').textContent = res.applianceCount;
+
+      state.items.forEach(item => {
+        const rw = (Math.max(0, Number(item.qty) || 0)) * (Math.max(0, Number(item.watts) || 0));
+        const elDesk = document.getElementById(`row-watts-${item.id}`);
+        if (elDesk) elDesk.textContent = `${rw.toLocaleString()} W`;
+        const elMob = document.getElementById(`card-watts-${item.id}`);
+        if (elMob) elMob.textContent = `${rw.toLocaleString()} W`;
+      });
+
+      document.getElementById('visWireL').textContent = res.mainWireSingle;
+      document.getElementById('visWireN').textContent = res.mainWireSingle;
+      document.getElementById('visWireG').textContent = res.groundWire;
+      document.getElementById('visConduitMain').textContent = res.mainConduit;
+      document.getElementById('panelLabelTag').textContent = `ตู้ ${res.panelSlots} ช่อง (ใช้ ${res.activeCircuits.length} / ว่าง ${Math.max(0, res.panelSlots - res.activeCircuits.length)})`;
+
+      const rail = document.getElementById('consumerUnitRail');
+      let railHtml = `
+        <div class="flex-shrink-0 w-24 bg-slate-800 border-2 border-slate-500 rounded-lg p-2 flex flex-col justify-between select-none shadow-md">
+          <div class="text-center">
+            <span class="px-1.5 py-0.5 text-[10px] font-bold bg-red-600 text-white rounded">MAIN 2P</span>
+            <div class="font-prompt font-bold text-base text-white mt-1">${res.mainBreaker}</div>
+          </div>
+          <div class="my-2 mx-auto w-14 h-12 bg-slate-950 rounded border border-slate-600 p-1 flex flex-col justify-between">
+            <div class="h-4 bg-red-500 rounded-sm flex items-center justify-center text-[9px] font-bold text-white shadow">I ON</div>
+            <div class="h-1 bg-slate-700 rounded"></div>
+          </div>
+          <div class="text-center text-[10px] text-slate-300 leading-tight">
+            เมนเบรกเกอร์<br><span class="text-amber-300">${res.mainWireSingle}</span>
+          </div>
+        </div>
+        <div class="w-1 bg-amber-600/60 rounded-full my-2 flex-shrink-0"></div>
+      `;
+
+      res.activeCircuits.forEach(c => {
+        const isSelected = c.id === state.selectedCircuit;
+        const isRcbo = c.requiresRcbo;
+        const hasWarn = c.warnings.length > 0;
+        const badgeColor = isRcbo ? 'bg-amber-500 text-slate-950' : 'bg-blue-600 text-white';
+        const switchColor = isRcbo ? 'bg-amber-500' : 'bg-blue-500';
+        const borderClass = isSelected ? 'border-sky-400 breaker-selected bg-slate-800' : 'border-slate-600 bg-slate-800/90';
+
+        railHtml += `
+          <div onclick="selectCircuit('${c.id}')" class="breaker-card cursor-pointer flex-shrink-0 w-20 border ${borderClass} rounded-lg p-2 flex flex-col justify-between select-none relative">
+            ${hasWarn ? '<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center shadow">!</span>' : ''}
+            <div class="text-center">
+              <div class="flex items-center justify-between text-[10px] font-bold text-slate-300">
+                <span>${c.id}</span>
+                <span class="px-1 rounded ${badgeColor} text-[9px]">${isRcbo ? 'RCBO' : 'MCB'}</span>
+              </div>
+              <div class="font-prompt font-bold text-sm text-white mt-1">${c.breakerAmp}A</div>
+            </div>
+            <div class="my-2 mx-auto w-9 h-11 bg-slate-950 rounded border border-slate-700 p-1 flex flex-col justify-between">
+              <div class="h-3.5 ${switchColor} rounded-sm flex items-center justify-center text-[8px] font-bold text-white">ON</div>
+              ${isRcbo ? '<div class="w-2.5 h-2.5 mx-auto rounded-full bg-amber-300/80 text-[6px] text-slate-950 font-bold flex items-center justify-center">T</div>' : '<div class="h-1 bg-slate-800 rounded"></div>'}
+            </div>
+            <div class="text-center text-[10px] leading-tight">
+              <div class="text-slate-200 truncate">${c.label}</div>
+              <div class="text-slate-400 text-[9px] mt-0.5">${c.wireSize.replace(' sq.mm.', '')} | ${c.conduitSize.split(' ')[0]}</div>
+            </div>
+          </div>
+        `;
+      });
+
+      const spareCount = Math.max(0, res.panelSlots - res.activeCircuits.length);
+      for (let i = 0; i < spareCount; i++) {
+        railHtml += `
+          <div class="flex-shrink-0 w-16 border border-dashed border-slate-600/80 bg-slate-900/40 rounded-lg p-2 flex flex-col items-center justify-center text-center select-none text-slate-500">
+            <span class="text-[10px] font-semibold">SPARE</span>
+            <span class="text-[9px] mt-1">ช่องว่าง<br>สำรอง</span>
+          </div>
+        `;
+      }
+      rail.innerHTML = railHtml;
+
+      const inspector = document.getElementById('circuitInspector');
+      const sel = res.activeCircuits.find(c => c.id === state.selectedCircuit);
+      if (sel) {
+        const typeBadge = sel.requiresRcbo
+          ? '<span class="px-2 py-0.5 text-xs font-semibold rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">กันดูด RCBO 30mA</span>'
+          : '<span class="px-2 py-0.5 text-xs font-semibold rounded bg-blue-500/20 text-blue-300 border border-blue-500/40">ลูกย่อยปกติ MCB</span>';
+
+        const warnHtml = sel.warnings.length > 0
+          ? `<div class="mt-2 px-3 py-1.5 rounded-lg bg-red-950/80 border border-red-700 text-red-200 text-xs">⚠️ ข้อควรระวัง: ${sel.warnings.join(' | ')}</div>`
+          : '';
+
+        const itemsList = sel.items.map(it => `${it.name} (${it.qty}×${it.watts}W)`).join(' • ');
+
+        inspector.innerHTML = `
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md bg-sky-500 text-slate-950 font-prompt font-bold text-sm">วงจร ${sel.id}</span>
+                ${typeBadge}
+                <span class="text-sm font-semibold text-white">ขนาด ${sel.breakerAmp}A</span>
+              </div>
+              <p class="text-xs text-slate-300 mt-1.5 leading-relaxed"><strong>อุปกรณ์:</strong> ${itemsList}</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-900/90 p-2.5 rounded-lg border border-slate-700 flex-shrink-0">
+              <div>
+                <span class="text-slate-400 block">กำลังไฟ / กระแส</span>
+                <strong class="text-white">${sel.totalWatts.toLocaleString()}W (${sel.actualAmps.toFixed(1)}A)</strong>
+              </div>
+              <div>
+                <span class="text-slate-400 block">สายไฟ L / N</span>
+                <strong class="text-sky-300">${sel.wireSize}</strong>
+              </div>
+              <div>
+                <span class="text-slate-400 block">สายดิน (G)</span>
+                <strong class="text-emerald-400">${sel.groundSize}</strong>
+              </div>
+              <div>
+                <span class="text-slate-400 block">ท่อร้อยสาย</span>
+                <strong class="text-amber-300">${sel.conduitSize}</strong>
+              </div>
+            </div>
+          </div>
+          ${warnHtml}
+        `;
+      } else {
+        inspector.innerHTML = `<div class="text-xs text-slate-400 text-center py-2">ยังไม่มีโหลดไฟฟ้าในระบบ กรุณาเพิ่มอุปกรณ์ไฟฟ้าด้านล่าง</div>`;
+      }
+
+      const cBody = document.getElementById('circuitsTableBody');
+      if (res.activeCircuits.length === 0) {
+        cBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">ยังไม่มีวงจรใช้งาน</td></tr>`;
+      } else {
+        cBody.innerHTML = res.activeCircuits.map(c => {
+          const isSelected = c.id === state.selectedCircuit;
+          const rowBg = isSelected ? 'bg-blue-50/90' : 'hover:bg-slate-50';
+          const badge = c.requiresRcbo
+            ? `<span class="inline-block px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 rounded">RCBO ${c.breakerAmp}A</span>`
+            : `<span class="inline-block px-1.5 py-0.5 text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-300 rounded">MCB ${c.breakerAmp}A</span>`;
+          const warnBadge = c.warnings.length > 0
+            ? `<div class="text-[10px] text-red-600 font-semibold mt-0.5">⚠️ ${c.warnings[0]}</div>`
+            : '';
+
+          return `
+            <tr onclick="selectCircuit('${c.id}')" class="cursor-pointer transition ${rowBg}">
+              <td class="py-2.5 px-2.5">
+                <div class="font-bold text-slate-800">${c.id}</div>
+                <div class="text-[11px] text-slate-500 line-clamp-1">${c.label}</div>
+                ${warnBadge}
+              </td>
+              <td class="py-2.5 px-2 text-right">
+                <div class="font-semibold text-slate-800">${c.totalWatts.toLocaleString()}W</div>
+                <div class="text-[11px] text-slate-500">${c.actualAmps.toFixed(1)}A (เผื่อ ${c.designAmps.toFixed(1)}A)</div>
+              </td>
+              <td class="py-2.5 px-2 text-center">${badge}</td>
+              <td class="py-2.5 px-2 text-center font-semibold text-slate-800">${c.wireSize.replace(' sq.mm.', '')} <span class="text-[10px] font-normal text-slate-500">mm²</span></td>
+              <td class="py-2.5 px-2 text-center text-emerald-700 font-semibold">${c.groundSize.replace(' sq.mm.', '')} <span class="text-[10px] font-normal text-slate-500">mm²</span></td>
+              <td class="py-2.5 px-2.5 text-center font-semibold text-slate-700">${c.conduitSize}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderItemsList() {
+      const tbody = document.getElementById('itemsTableBody');
+      const mobileList = document.getElementById('itemsMobileList');
+      const filtered = state.items.filter(item => state.activeTab === 'all' || item.category === state.activeTab);
+
+      if (filtered.length === 0) {
+        const emptyHtml = `<div class="py-8 px-4 text-center text-slate-400 text-sm">ไม่มีรายการในหมวดหมู่นี้ แตะปุ่ม "+ เพิ่มรายการด่วน" ด้านบนได้เลย</div>`;
+        tbody.innerHTML = `<tr><td colspan="8">${emptyHtml}</td></tr>`;
+        mobileList.innerHTML = emptyHtml;
+        return;
+      }
+
+      // 1. Render Mobile Cards
+      mobileList.innerHTML = filtered.map(item => {
+        const rowWatts = (Math.max(0, Number(item.qty) || 0)) * (Math.max(0, Number(item.watts) || 0));
+        const cirOptions = CIRCUIT_IDS.map(cid => `<option value="${cid}" ${item.circuit === cid ? 'selected' : ''}>วงจร ${cid}</option>`).join('');
+
+        return `
+          <div class="p-3.5 bg-white space-y-2.5">
+            <div class="flex items-center gap-2">
+              <select onchange="updateItem(${item.id}, 'category', this.value)"
+                class="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-slate-800 font-medium flex-shrink-0">
+                <option value="light" ${item.category === 'light' ? 'selected' : ''}>💡 หลอดไฟ</option>
+                <option value="plug" ${item.category === 'plug' ? 'selected' : ''}>🔌 ปลั๊ก</option>
+                <option value="appliance" ${item.category === 'appliance' ? 'selected' : ''}>❄️ อุปกรณ์</option>
+              </select>
+              <input type="text" value="${escapeHtml(item.name)}" oninput="updateItem(${item.id}, 'name', this.value)"
+                class="flex-1 min-w-0 bg-blue-50/60 border border-blue-200 rounded-lg px-3 py-2 text-slate-900 font-medium focus:outline-none focus:bg-white focus:border-blue-500">
+              <button onclick="removeItem(${item.id})" class="w-10 h-10 flex-shrink-0 rounded-lg bg-red-50 active:bg-red-100 text-red-600 flex items-center justify-center font-bold">✕</button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 items-center">
+              <div>
+                <span class="block text-[11px] text-slate-500 mb-0.5">จำนวน</span>
+                <input type="number" inputmode="numeric" min="1" value="${item.qty}" oninput="updateItem(${item.id}, 'qty', this.value)"
+                  class="w-full text-center font-bold bg-blue-50/60 border border-blue-200 rounded-lg py-1.5 px-2 text-blue-900">
+              </div>
+              <div>
+                <span class="block text-[11px] text-slate-500 mb-0.5">วัตต์/หน่วย</span>
+                <input type="number" inputmode="numeric" min="0" value="${item.watts}" oninput="updateItem(${item.id}, 'watts', this.value)"
+                  class="w-full text-right font-bold bg-blue-50/60 border border-blue-200 rounded-lg py-1.5 px-2.5 text-blue-900">
+              </div>
+              <div class="text-right bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <span class="block text-[10px] text-slate-400">กำลังไฟรวม</span>
+                <span id="card-watts-${item.id}" class="font-prompt font-bold text-sm text-slate-800">${rowWatts.toLocaleString()} W</span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <select onchange="updateItem(${item.id}, 'circuit', this.value)"
+                class="bg-slate-100 border border-slate-300 rounded-lg px-3 py-1.5 font-bold text-slate-800">
+                ${cirOptions}
+              </select>
+              <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border ${item.rcbo ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-600'} cursor-pointer select-none">
+                <input type="checkbox" ${item.rcbo ? 'checked' : ''} onchange="updateItem(${item.id}, 'rcbo', this.checked)"
+                  class="w-5 h-5 accent-amber-500 rounded">
+                <span class="text-xs font-semibold">ลูกย่อยกันดูด (RCBO)</span>
+              </label>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 2. Render Desktop Table
+      tbody.innerHTML = filtered.map(item => {
+        const rowWatts = (Math.max(0, Number(item.qty) || 0)) * (Math.max(0, Number(item.watts) || 0));
+        const cirOptions = CIRCUIT_IDS.map(cid => `<option value="${cid}" ${item.circuit === cid ? 'selected' : ''}>${cid}</option>`).join('');
+
+        return `
+          <tr class="hover:bg-blue-50/30 transition">
+            <td class="py-2 px-2">
+              <select onchange="updateItem(${item.id}, 'category', this.value)"
+                class="text-xs bg-slate-50 border border-slate-200 rounded-md px-1.5 py-1.5 text-slate-700">
+                <option value="light" ${item.category === 'light' ? 'selected' : ''}>💡 หลอดไฟ</option>
+                <option value="plug" ${item.category === 'plug' ? 'selected' : ''}>🔌 ปลั๊กไฟ</option>
+                <option value="appliance" ${item.category === 'appliance' ? 'selected' : ''}>❄️ อุปกรณ์</option>
+              </select>
+            </td>
+            <td class="py-2 px-2">
+              <input type="text" value="${escapeHtml(item.name)}" oninput="updateItem(${item.id}, 'name', this.value)"
+                class="w-full text-sm bg-blue-50/50 border border-blue-200/80 rounded-md px-2.5 py-1 text-slate-800 focus:outline-none focus:bg-white focus:border-blue-500">
+            </td>
+            <td class="py-2 px-1.5">
+              <input type="number" min="1" value="${item.qty}" oninput="updateItem(${item.id}, 'qty', this.value)"
+                class="w-full text-sm text-center font-semibold bg-blue-50/50 border border-blue-200/80 rounded-md px-1.5 py-1 text-blue-900">
+            </td>
+            <td class="py-2 px-1.5">
+              <input type="number" min="0" value="${item.watts}" oninput="updateItem(${item.id}, 'watts', this.value)"
+                class="w-full text-sm text-right font-semibold bg-blue-50/50 border border-blue-200/80 rounded-md px-2 py-1 text-blue-900">
+            </td>
+            <td id="row-watts-${item.id}" class="py-2 px-2 text-right font-semibold text-slate-700 whitespace-nowrap">
+              ${rowWatts.toLocaleString()} W
+            </td>
+            <td class="py-2 px-1.5 text-center">
+              <select onchange="updateItem(${item.id}, 'circuit', this.value)"
+                class="text-xs font-bold bg-slate-100 border border-slate-300 rounded-md px-2 py-1.5 text-slate-800">
+                ${cirOptions}
+              </select>
+            </td>
+            <td class="py-2 px-1.5 text-center">
+              <input type="checkbox" ${item.rcbo ? 'checked' : ''} onchange="updateItem(${item.id}, 'rcbo', this.checked)"
+                class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+            </td>
+            <td class="py-2 px-1.5 text-center">
+              <button onclick="removeItem(${item.id})" class="text-slate-400 hover:text-red-600 p-1 rounded">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateParam(key, val) {
+      state.params[key] = parseFloat(val) || 0;
+      saveStateSafe();
+      renderOutputs();
+    }
+
+    function updateItem(id, field, val) {
+      const idx = state.items.findIndex(i => i.id === id);
+      if (idx === -1) return;
+      if (field === 'qty' || field === 'watts') {
+        state.items[idx][field] = parseFloat(val) || 0;
+      } else {
+        state.items[idx][field] = val;
+      }
+      if (field === 'circuit') state.selectedCircuit = val;
+      if (field === 'rcbo' || field === 'category') renderItemsList();
+      saveStateSafe();
+      renderOutputs();
+    }
+
+    function removeItem(id) {
+      state.items = state.items.filter(i => i.id !== id);
+      saveStateSafe();
+      renderItemsList();
+      renderOutputs();
+    }
+
+    function quickAdd(category, name, qty, watts, circuit, rcbo) {
+      const newId = ++state.nextId;
+      state.items.push({ id: newId, category, name, qty, watts, circuit, rcbo });
+      state.selectedCircuit = circuit;
+      saveStateSafe();
+      if (state.activeTab !== 'all' && state.activeTab !== category) {
+        setActiveTab('all');
+      } else {
+        renderItemsList();
+        renderOutputs();
+      }
+    }
+
+    function getNextFreeCircuit() {
+      const used = new Set(state.items.map(i => i.circuit));
+      for (const cid of CIRCUIT_IDS) {
+        if (!used.has(cid)) return cid;
+      }
+      return 'C20';
+    }
+
+    function setActiveTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.className = 'tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-prompt font-medium bg-white text-slate-700 border border-slate-300';
+      });
+      const activeBtn = document.getElementById(`tab-${tab}`);
+      if (activeBtn) {
+        activeBtn.className = 'tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-prompt font-medium bg-blue-600 text-white shadow-sm';
+      }
+      renderItemsList();
+      renderOutputs();
+    }
+
+    function selectCircuit(cid) {
+      state.selectedCircuit = cid;
+      renderOutputs();
+    }
+
+    function loadPreset(presetKey) {
+      if (!PRESETS[presetKey]) return;
+      state.items = JSON.parse(JSON.stringify(PRESETS[presetKey]));
+      state.selectedCircuit = 'C01';
+      saveStateSafe();
+      renderItemsList();
+      renderOutputs();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function generateBomText() {
+      const res = calculateSystem();
+      let lines = [
+        '📋 สรุปรายการอุปกรณ์ระบบไฟฟ้าภายในบ้าน (มาตรฐาน วสท.)',
+        '========================================',
+        `• มิเตอร์ไฟฟ้า: ${res.meterSize}`,
+        `• เมนเบรกเกอร์ (Main 2P): ${res.mainBreaker}`,
+        `• ตู้คอนซูเมอร์ยูนิต: ${res.panelSlots} ช่อง (ใช้ ${res.activeCircuits.length} ลูก / ว่าง ${Math.max(0, res.panelSlots - res.activeCircuits.length)} ช่อง)`,
+        `• สายเมน IEC 01: ${res.mainWire}`,
+        `• สายดิน (Ground): ${res.groundWire} + หลักดิน 5/8" ยาว 2.4 ม.`,
+        `• ท่อร้อยสายเมน: ${res.mainConduit}`,
+        `• กำลังไฟรวม: ${res.totalWatts.toLocaleString()} W (ออกแบบ ${res.designAmps.toFixed(2)} A)`,
+        '',
+        '🔌 รายละเอียดลูกย่อย สายไฟ และท่อร้อยสาย:',
+      ];
+      res.activeCircuits.forEach(c => {
+        const typeStr = c.requiresRcbo ? 'RCBO กันดูด' : 'MCB ปกติ';
+        lines.push(`- [${c.id}] ${c.label}: ${c.breakerAmp}A (${typeStr}) | สาย ${c.wireSize} | ดิน ${c.groundSize} | ท่อ ${c.conduitSize}`);
+      });
+      return lines.join('\n');
+    }
+
+    function openBomModal() {
+      document.getElementById('bomTextArea').value = generateBomText();
+      document.getElementById('bomModal').classList.remove('hidden');
+    }
+
+    function closeBomModal() {
+      document.getElementById('bomModal').classList.add('hidden');
+    }
+
+    function copyFromModal() {
+      const ta = document.getElementById('bomTextArea');
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, 999999);
+
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).catch(() => {});
+      }
+
+      const btn = document.getElementById('btnModalCopy');
+      btn.textContent = '✅ คัดลอกแล้ว! นำไปวางใน LINE ได้เลย';
+      btn.classList.replace('bg-emerald-600', 'bg-blue-600');
+      setTimeout(() => {
+        btn.textContent = '📋 คัดลอกข้อความทั้งหมด';
+        btn.classList.replace('bg-blue-600', 'bg-emerald-600');
+      }, 2500);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStateSafe();
+      renderItemsList();
+      renderOutputs();
+    });
+  </script>
+</body>
+</html>
